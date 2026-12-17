@@ -18,6 +18,11 @@ on:
         description: "What's new (one line, shown in the app)"
         required: false
         default: ""
+      runner:
+        description: "Apple silicon runner pool (try the other one if GitHub cannot find a free Mac)"
+        type: choice
+        options: [macos-26, macos-15]
+        default: macos-26
 
 permissions:
   contents: write
@@ -30,7 +35,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-26   # Apple silicon; the runtime targets macOS 14+ whatever the runner runs
+    runs-on: ${{ inputs.runner || 'macos-26' }}   # Apple silicon; the runtime targets macOS 14+ either way
     timeout-minutes: 150
     steps:
       - name: Check out the ShortCut source at the tag
