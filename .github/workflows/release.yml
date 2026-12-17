@@ -8,8 +8,12 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag in XanaGA/shortCut to build, e.g. v0.2.0"
+        description: "Tag in XanaGA/shortCut to build, e.g. v0.2.0 (a branch when not publishing)"
         required: true
+      publish:
+        description: "Publish the release (off: build and smoke-test only)"
+        type: boolean
+        default: true
       notes:
         description: "What's new (one line, shown in the app)"
         required: false
@@ -46,21 +50,25 @@ jobs:
         env:
           TAG: ${{ inputs.tag }}
           NOTES: ${{ inputs.notes }}
+          TEST_ONLY: ${{ !inputs.publish && '1' || '' }}
           GH_TOKEN: ${{ github.token }}
           RELEASES_REPO: ${{ github.repository }}
           DIST_DIR: ${{ runner.temp }}/dist
         run: packaging/ci/release.sh "$TAG"
 
       - name: Prepare the download page
+        if: inputs.publish
         uses: actions/configure-pages@v6
 
       - name: Upload the download page
+        if: inputs.publish
         uses: actions/upload-pages-artifact@v5
         with:
           path: src/packaging/site
 
   pages:
     needs: build
+    if: inputs.publish
     runs-on: ubuntu-latest
     environment:
       name: github-pages
