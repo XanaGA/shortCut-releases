@@ -1,0 +1,71 @@
+# Builds a ShortCut release on a Mac and publishes it here, with the download page.
+# Started by packaging/release.sh in the private XanaGA/shortCut repo (which keeps the source of
+# this file in packaging/ci/shortCut-releases/). The build logic itself lives in that repo:
+# packaging/ci/release.sh at the released tag.
+name: Build and publish ShortCut
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag in XanaGA/shortCut to build, e.g. v0.2.0"
+        required: true
+      notes:
+        description: "What's new (one line, shown in the app)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 150
+    steps:
+      - name: Check out the ShortCut source at the tag
+        uses: actions/checkout@v7
+        with:
+          repository: XanaGA/shortCut
+          ref: ${{ inputs.tag }}
+          ssh-key: ${{ secrets.SOURCE_DEPLOY_KEY }}
+          persist-credentials: false
+          path: src
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10
+
+      - name: Build, test and publish
+        working-directory: src
+        env:
+          TAG: ${{ inputs.tag }}
+          NOTES: ${{ inputs.notes }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASES_REPO: ${{ github.repository }}
+          DIST_DIR: ${{ runner.temp }}/dist
+        run: packaging/ci/release.sh "$TAG"
+
+      - name: Prepare the download page
+        uses: actions/configure-pages@v6
+
+      - name: Upload the download page
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: src/packaging/site
+
+  pages:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish the download page
+        id: deployment
+        uses: actions/deploy-pages@v5
